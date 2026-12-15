@@ -1,4 +1,17 @@
-import os, time, requests
+import os, time, requests, threading
+from flask import Flask
+
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return "Bot is running"
+
+def run_web():
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
+
+threading.Thread(target=run_web, daemon=True).start()
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = os.getenv("CHANNEL_ID", "@mohby_gold_price")
@@ -23,4 +36,4 @@ while True:
     p = get_price()
     if p:
         send(f"🔹 {p}\n♦️ {round(p*0.999, 2)}")
-    time.sleep(60)
+    time.sleep(3)
