@@ -20,6 +20,7 @@ HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 OFFSET = -3.00
 last_price = None
+pending_price = None
 
 def get_price():
     try:
@@ -51,11 +52,29 @@ while True:
     p = get_price()
     if p:
         p = p + OFFSET
-        # --- فلتر النقزة ---
-        # اذا السعر نقز اكثر من 1.50 دولار فجأة، تجاهله وخلك على السعر القديم
-        if last_price is not None and abs(p - last_price) > 1.50:
-            p = last_price
-        last_price = p
+        # --- فلتر القفزة القوي ---
+        # اول مرة: خذ السعر مثل ما هو
+        if last_price is None:
+            last_price = p
+        # اذا الفرق صغير اقل من 0.80، هذا تحرك طبيعي، اقبله
+        elif abs(p - last_price) <= 0.80:
+            last_price = p
+            pending_price = None
+        # اذا الفرق كبير، لا تصدقه من اول مرة
+        else:
+            # اول نقزة: احفظها بس، ولا ترسلها
+            if pending_price is None:
+                pending_price = p
+                p = last_price
+            # ثاني مرة نفس النقزة: يعني صدق، اقبلها
+            elif abs(p - pending_price) <= 0.80:
+                last_price = p
+                pending_price = None
+            # غير كذا: نقزة وهمية، تجاهلها
+            else:
+                pending_price = p
+                p = last_price
+
         send(f"🔹 {round(p, 2)}")
         time.sleep(1)
         send(f"♦️ {round(p - 0.50, 2)}")
