@@ -21,8 +21,7 @@ def get_price():
         r = requests.get("https://data-asg.goldprice.org/dbXRates/USD", timeout=10)
         data = r.json()
         ounce = data['items'][0]['curr']
-        gram = ounce / 31.1035
-        return round(gram, 2)
+        return round(ounce, 2)
     except Exception as e:
         print("error", e)
         return None
