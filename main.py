@@ -47,7 +47,6 @@ print("Bot started", flush=True)
 while True:
     p = get_price()
     if p:
-        p = p + 2.00
         send(f"🔹 {round(p, 2)}")
         time.sleep(1)
         send(f"♦️ {round(p - 0.50, 2)}")
