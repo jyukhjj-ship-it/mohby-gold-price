@@ -49,5 +49,5 @@ while True:
     if p:
         send(f"🔹 {p}")
         time.sleep(1)
-        send(f"♦️ {round(p*0.999, 2)}")
+        send(f"♦️ {round(p - 0.50, 2)}")
     time.sleep(3)
