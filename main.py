@@ -14,51 +14,53 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = os.getenv("CHANNEL_ID", "@mohby_gold_price")
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
-last_price = None
-pending_price = None
-pending_count = 0
+last_sent = None
 
-def get_price():
-    try:
-        r = requests.get("https://data-asg.goldprice.org/dbXRates/USD", headers=HEADERS, timeout=5)
-        if r.status_code == 200:
-            return round(r.json()['items'][0]['curr'], 2)
-    except: pass
+def get_all():
+    prices = []
     try:
         r = requests.get("https://api.gold-api.com/price/XAU", headers=HEADERS, timeout=5)
         if r.status_code == 200:
-            return round(float(r.json()['price']), 2)
+            p = round(float(r.json()['price']), 2)
+            if 3000 < p < 4000:
+                prices.append(p)
     except: pass
-    return None
+    try:
+        r = requests.get("https://data-asg.goldprice.org/dbXRates/USD", headers=HEADERS, timeout=5)
+        if r.status_code == 200:
+            p = round(r.json()['items'][0]['curr'], 2)
+            if 3000 < p < 4000:
+                prices.append(p)
+    except: pass
+    return prices
 
 def send(msg):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    r = requests.post(url, json={"chat_id": CHANNEL_ID, "text": msg})
-    print("send:", r.status_code, flush=True)
+    requests.post(url, json={"chat_id": CHANNEL_ID, "text": msg})
 
 print("Bot started", flush=True)
 while True:
-    p = get_price()
-    print("price raw:", p, "last:", last_price, flush=True)
-    if p:
-        if last_price is None:
-            last_price = p
-        elif abs(p - last_price) <= 1.00:
-            last_price = p
-            pending_price = None
-            pending_count = 0
+    prices = get_all()
+    p = None
+    if len(prices) == 2:
+        # مصدرين، اذا الفرق كبير، واحد غلط، لا ترسل
+        if abs(prices[0] - prices[1]) <= 2.00:
+            p = round((prices[0] + prices[1]) / 2, 2)
         else:
-            if pending_price is not None and abs(p - pending_price) <= 1.00:
-                pending_count += 1
-                if pending_count >= 1:
-                    last_price = p
-                    pending_price = None
-                    pending_count = 0
-            else:
-                pending_price = p
-                pending_count = 0
-                p = last_price
-        send(f"🔹 {round(last_price, 2)}")
+            print(f"skip bad tick: {prices}", flush=True)
+            time.sleep(2)
+            continue
+    elif len(prices) == 1:
+        p = prices[0]
+        # مصدر واحد، اذا نقز اكثر من 2 عن اخر سعر، تجاهله
+        if last_sent is not None and abs(p - last_sent) > 2.00:
+            print(f"skip jump: {p} vs {last_sent}", flush=True)
+            time.sleep(2)
+            continue
+
+    if p and p != last_sent:
+        last_sent = p
+        send(f"🔹 {p}")
         time.sleep(1)
-        send(f"♦️ {round(last_price, 2)}")
-    time.sleep(3)
+        send(f"♦️ {p}")
+    time.sleep(2)
