@@ -4,7 +4,7 @@ from flask import Flask
 app = Flask(__name__)
 @app.route('/')
 def home():
-    return "Bot is running"
+    return "Bot is running - FAST"
 def run_web():
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
@@ -39,12 +39,12 @@ def send(msg):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     requests.post(url, json={"chat_id": CHANNEL_ID, "text": msg}, timeout=5)
 
-print("Bot started", flush=True)
+print("Bot FAST started", flush=True)
 while True:
     p = get_price()
     if p and p != last_sent:
         last_sent = p
         send(f"🔹 {p}")
-        time.sleep(1)
+        time.sleep(0.3)
         send(f"♦️ {p}")
-    time.sleep(2)
+    time.sleep(0.8)
