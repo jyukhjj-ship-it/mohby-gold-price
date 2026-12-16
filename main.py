@@ -133,6 +133,20 @@ def run_ws():
 threading.Thread(target=run_ws, daemon=True).start()
 
 print("Bot FINAL WS started", flush=True)
+# عشان Render ما ينام
+def keep_alive():
+    import os
+    url = os.getenv("RENDER_EXTERNAL_URL", "")
+    if url:
+        while True:
+            try:
+                requests.get(url, timeout=5)
+                print("Keep alive ping", flush=True)
+            except:
+                pass
+            time.sleep(240)
+
+threading.Thread(target=keep_alive, daemon=True).start()
 
 # ابقي شغال
 while True:
