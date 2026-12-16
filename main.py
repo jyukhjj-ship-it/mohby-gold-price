@@ -1,59 +1,31 @@
-import os, time, requests, threading
-from flask import Flask
+import os, requests
+from flask import Flask, request
 
 app = Flask(__name__)
 
-@app.route('/')
-def home():
-    return "Bot is running"
-
-def run_web():
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
-
-threading.Thread(target=run_web, daemon=True).start()
-
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = os.getenv("CHANNEL_ID", "@mohby_gold_price")
-
-HEADERS = {"User-Agent": "Mozilla/5.0"}
-
-last_price = None
-
-def get_price():
-    # 1 - Yahoo سبوت، نفس TradingView، مو فيوتشر
-    try:
-        r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/XAUUSD=X", headers=HEADERS, timeout=5)
-        if r.status_code == 200:
-            p = r.json()['chart']['result'][0]['meta']['regularMarketPrice']
-            if p and 3000 < float(p) < 4000:
-                return round(float(p), 2)
-    except:
-        pass
-    # 2 - goldprice.org سبوت
-    try:
-        r = requests.get("https://data-asg.goldprice.org/dbXRates/USD", headers=HEADERS, timeout=5)
-        if r.status_code == 200:
-            return round(r.json()['items'][0]['curr'], 2)
-    except:
-        pass
-    return None
 
 def send(msg):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     requests.post(url, json={"chat_id": CHANNEL_ID, "text": msg})
 
-print("Bot started", flush=True)
-while True:
-    p = get_price()
-    if p:
-        # --- فلتر صارم: اذا نقز اكثر من 1 دولار، ارفضه ---
-        if last_price is not None and abs(p - last_price) > 1.00:
-            p = last_price
-        else:
-            last_price = p
+@app.route('/')
+def home():
+    return "Bot is running - TradingView Ready"
 
-        send(f"🔹 {round(p, 2)}")
-        time.sleep(1)
-        send(f"♦️ {round(p, 2)}")
-    time.sleep(3)
+@app.route('/webhook', methods=['POST'])
+def webhook():
+    try:
+        data = request.get_json(force=True)
+        p = float(data.get("price", 0))
+        if p > 0:
+            send(f"🔹 {round(p, 2)}")
+            send(f"♦️ {round(p, 2)}")
+        return "OK", 200
+    except:
+        return "OK", 200
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
