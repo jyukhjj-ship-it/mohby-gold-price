@@ -68,7 +68,8 @@ while True:
                 pending_price = p
                 p = last_price
 
+        # الحين الرسالتين نفس السعر الحقيقي، ما فيه رقم وهمي
         send(f"🔹 {round(p, 2)}")
         time.sleep(1)
-        send(f"♦️ {round(p - 0.50, 2)}")
+        send(f"♦️ {round(p, 2)}")
     time.sleep(3)
