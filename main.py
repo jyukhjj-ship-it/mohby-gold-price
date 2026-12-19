@@ -28,31 +28,29 @@ def run_web():
 
 threading.Thread(target=run_web, daemon=True).start()
 
-# ============ اوقات السوق - شتوي وصيفي تلقائي ============
-NY_TZ = ZoneInfo("America/New_York")  # هذي تقلب EST / EDT لحالها
+# ============ سوق الذهب - يسكر معه ويفتح معه ============
+NY_TZ = ZoneInfo("America/New_York")  # شتوي EST وصيفي EDT لحاله
 
 def is_market_open():
-    # سوق الذهب: يفتح الاحد 6 المسا بتوقيت نيويورك، ويسكر الجمعة 5 العصر بتوقيت نيويورك
     now_ny = datetime.now(NY_TZ)
-    wd = now_ny.weekday()  # الاثنين=0 ... الاحد=6
-
-    if wd == 5:  # السبت = مسكر كله
+    wd = now_ny.weekday()  # الاثنين=0 ... الجمعة=4 ... السبت=5 ... الاحد=6
+    # سبت مسكر
+    if wd == 5:
         return False
-    if wd == 6:  # الاحد
-        if now_ny.hour < 18:
-            return False
-        return True
-    if wd == 4:  # الجمعة
-        if now_ny.hour >= 17:
-            return False
-        return True
-    # الاثنين للخميس فاتح
+    # احد: يفتح 6 المسا نيويورك = الاثنين 2 الفجر مكة شتوي
+    if wd == 6:
+        return now_ny.hour >= 18
+    # جمعة: يسكر 5 العصر نيويورك = السبت 1 الفجر مكة شتوي
+    if wd == 4:
+        return now_ny.hour < 17
+    # الاثنين للخميس: يسكر ساعة الصيانة 5-6 المسا نيويورك = 1-2 الفجر مكة
+    if now_ny.hour == 17:
+        return False
     return True
 
-# ============ ارسال ============
+# ============ ارسال - نفس وزنتك بالضبط ============
 last_sent = None
 last_ws_time = time.time()
-market_closed_sent = False
 
 def send_one(msg):
     try:
@@ -62,21 +60,12 @@ def send_one(msg):
         print(f"Send error: {e}", flush=True)
 
 def send_price(p):
-    global last_sent, market_closed_sent
+    global last_sent
     if p is None:
         return
-
-    # 1 - اذا السوق مسكر، لا ترسل سعر ابدا
+    # بس هذا السطر الجديد - اذا السوق مسكر لا ترسل
     if not is_market_open():
-        if not market_closed_sent:
-            market_closed_sent = True
-            print("Market CLOSED - send once", flush=True)
-            send_one("👑 السوق مسكر الحين\nسوق الذهب سكر، نرجع نرسل مع الافتتاح\nريمي معكم")
         return
-
-    # السوق فتح من جديد، نصفر التنبيه
-    market_closed_sent = False
-
     if p == last_sent:
         return
     # اذا نقز اكثر من 5 دولار مرة واحدة، تجاهله - هذا سعر غلط
@@ -115,10 +104,8 @@ def get_fallback_price():
     return None
 
 def fallback_loop():
-    # اذا WebSocket ما جاب سعر 10 ثواني، جيب من REST
     while True:
         time.sleep(5)
-        # لا تجيب سعر والسوق مسكر
         if not is_market_open():
             continue
         if time.time() - last_ws_time > 10:
@@ -134,12 +121,9 @@ def run_ws():
     global last_ws_time
     while True:
         try:
-            # اذا السوق مسكر، لا تتصل، انتظر 60 ثانية وجرب
             if not is_market_open():
-                print("Market closed, WS waiting...", flush=True)
                 time.sleep(60)
                 continue
-
             print("Connecting WS...", flush=True)
             ws = websocket.create_connection(
                 "wss://data.tradingview.com/socket.io/websocket",
@@ -158,21 +142,14 @@ def run_ws():
             print("WS Connected OANDA", flush=True)
 
             while True:
-                # اذا سكر السوق وانت متصل، اطلع من اللوب وارجع للانتظار
                 if not is_market_open():
-                    print("Market just closed, disconnect WS", flush=True)
-                    try:
-                        ws.close()
-                    except:
-                        pass
+                    try: ws.close()
+                    except: pass
                     break
-
                 msg = ws.recv()
-                # رد على ping
                 if "~m~" in msg and "ping" in msg.lower():
                     ws.send(msg)
                     continue
-                # دور على سعر lp
                 if "OANDA:XAUUSD" in msg or '"lp":' in msg:
                     m = re.search(r'"lp":([\d.]+)', msg)
                     if m:
@@ -187,7 +164,7 @@ def run_ws():
 threading.Thread(target=run_ws, daemon=True).start()
 
 print("Bot FINAL WS started", flush=True)
-# عشان Render ما ينام
+
 def keep_alive():
     import os
     url = os.getenv("RENDER_EXTERNAL_URL", "")
@@ -202,6 +179,5 @@ def keep_alive():
 
 threading.Thread(target=keep_alive, daemon=True).start()
 
-# ابقي شغال
 while True:
     time.sleep(60)
